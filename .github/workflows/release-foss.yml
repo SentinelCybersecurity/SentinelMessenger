@@ -1,4 +1,4 @@
-﻿name: Build & Release FOSS APK with Metadata
+name: Build & Release FOSS APK with Metadata
 
 on:
     workflow_dispatch:
@@ -51,12 +51,12 @@ jobs:
                 free -h
 
             - name: Build APK with Gradle
-              # Skip lintVital (separate JVM, ~8 min, heavy RAM) and cap workers to 1
-              # to lower peak memory so the runner is not reclaimed during R8/shrinking.
+              # Skip lintVital and cap both the Gradle heap and worker count for the hosted runner.
+              # Run Kotlin compilation in-process to avoid a second JVM competing for memory.
               # Retry loop covers transient task failures (not a runner shutdown).
               run: |
                 for attempt in 1 2 3; do
-                  if ./gradlew :app:assembleProdWebsiteRelease --no-daemon --max-workers=1 -x :app:lintVitalProdWebsiteRelease; then
+                  if ./gradlew :app:assembleProdWebsiteRelease --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC -Dfile.encoding=UTF-8" -Dorg.gradle.parallel=false -x :app:lintVitalProdWebsiteRelease; then
                     break
                   fi
                   if [ "$attempt" -eq 3 ]; then
